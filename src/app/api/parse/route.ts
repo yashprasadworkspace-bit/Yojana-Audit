@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { parseProfileOffline } from '@/lib/offlineParser';
 import type { Category, EducationLevel, Gender, UserProfile } from '@/lib/types';
 
+export const maxDuration = 30;
+
 const categories: Category[] = ['General', 'OBC', 'SC', 'ST', 'EWS', 'Minority'];
 const genders: Gender[] = ['Any', 'Male', 'Female', 'Other'];
 const educationLevels: EducationLevel[] = [
@@ -311,20 +313,53 @@ export async function POST(req: Request) {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: `Extract the student's profile from this text: ${text}`,
-      config: {
-        systemInstruction:
-          'Extract only profile details explicitly stated by the user. The user may write in English or Hindi. Do not infer missing values; return null for unmentioned fields.',
-        responseMimeType: 'application/json',
-        responseSchema,
-      },
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8500);
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>>;
+    try {
+      response = await ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: `Extract the student's profile from this text: ${text}`,
+        config: {
+          abortSignal: controller.signal,
+          systemInstruction:
+            'Extract only profile details explicitly stated by the user. The user may write in English or Hindi. Do not infer missing values; return null for unmentioned fields.',
+          responseMimeType: 'application/json',
+          responseSchema,
+        },
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
-    const aiProfile = normalizeProfile(response.text ?? '');
+    const rawResponse = response.text ? parseFirstJsonObject(response.text) : undefined;
+    const aiProfile = normalizeProfile(rawResponse);
     const validated = ProfileSchema.safeParse(aiProfile);
     const validAiProfile = validated.success ? validated.data : {};
+    const validFields = [
+      'state',
+      'age',
+      'annualIncomeInr',
+      'category',
+      'gender',
+      'educationLevel',
+      'marksPercent',
+    ];
+    const hasInvalidFields =
+      typeof rawResponse === 'object' &&
+      rawResponse !== null &&
+      !Array.isArray(rawResponse) &&
+      Object.entries(rawResponse).some(
+        ([key, value]) =>
+          !validFields.includes(key) ||
+          (value !== null && validAiProfile[key as keyof UserProfile] === undefined)
+      );
+    const validAiOutput =
+      typeof rawResponse === 'object' &&
+      rawResponse !== null &&
+      !Array.isArray(rawResponse) &&
+      Object.keys(validAiProfile).length > 0 &&
+      !hasInvalidFields;
     const fallbackProfile = fallbackExtractProfile(text);
     const profile: Partial<UserProfile> = { ...fallbackProfile, ...validAiProfile };
     const usedFallback = Object.keys(fallbackProfile).some(
@@ -333,7 +368,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       profile,
-      source: usedFallback || Object.keys(validAiProfile).length === 0 ? 'fallback' : 'gemini',
+      source: !validAiOutput || usedFallback ? 'fallback' : 'gemini',
     });
   } catch (err) {
     console.error("[/api/parse error]:", err);

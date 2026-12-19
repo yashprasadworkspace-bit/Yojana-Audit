@@ -342,12 +342,35 @@ export default function App() {
       return;
     }
 
+    const applyLocalFallback = () => {
+      const extracted = parseProfileOffline(trimmed);
+      const extractedCount = countActiveFields(extracted);
+      if (extractedCount > 0) {
+        setProfile((prev) => ({ ...prev, ...extracted }));
+        setParseNote(
+          lang === 'hi'
+            ? `स्थानीय नियमों से ${extractedCount} फ़ील्ड अपडेट किए गए।`
+            : `Updated ${extractedCount} fields using local rules.`
+        );
+      } else {
+        setParseNote(
+          lang === 'hi'
+            ? 'पार्सर से संपर्क नहीं हो सका और स्थानीय रूप से जानकारी नहीं मिली। मौजूदा फ़िल्टर अपरिवर्तित हैं।'
+            : 'Could not reach the parser, and no profile details were detected locally. Existing filters are unchanged.'
+        );
+      }
+      setParseError(null);
+    };
+
     setIsAuditing(true);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
       const res = await fetch('/api/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: trimmed }),
+        signal: controller.signal,
       });
 
       const data = (await res.json().catch(() => ({}))) as {
@@ -356,23 +379,14 @@ export default function App() {
       };
 
       if (!res.ok) {
-        setParseError(
-          data.error ||
-            (lang === 'hi'
-              ? 'अभी AI पार्सिंग उपलब्ध नहीं है। ऑफ़लाइन मोड का उपयोग करें।'
-              : 'AI parsing is unavailable right now. Switch to Offline Mode or use filters.')
-        );
+        applyLocalFallback();
         return;
       }
 
       const incoming = data.profile ?? {};
       const nextCount = countActiveFields(incoming);
       if (nextCount === 0) {
-        setParseError(
-          lang === 'hi'
-            ? 'कृपया राज्य, वार्षिक आय, श्रेणी, शिक्षा या प्रतिशत अंक शामिल करें।'
-            : 'Try including state, annual income, category, education level, or marks %.'
-        );
+        applyLocalFallback();
         return;
       }
 
@@ -383,12 +397,9 @@ export default function App() {
           : `Extracted ${nextCount} profile parameters and re-audited all schemes.`
       );
     } catch {
-      setParseError(
-        lang === 'hi'
-          ? 'नेटवर्क त्रुटि। ऑफ़लाइन मोड में स्विच करें या नीचे दिए फ़िल्टर बदलें।'
-          : 'Network error while reaching parser. Switch to Offline Mode or adjust filters.'
-      );
+      applyLocalFallback();
     } finally {
+      window.clearTimeout(timeout);
       setIsAuditing(false);
     }
   };
