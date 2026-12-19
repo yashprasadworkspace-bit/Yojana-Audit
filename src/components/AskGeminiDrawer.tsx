@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
-  Loader2,
   Send,
   SlidersHorizontal,
   WifiOff,
@@ -11,7 +10,15 @@ import {
 } from 'lucide-react';
 import type { MatchStatus, UserProfile } from '@/lib/types';
 
-function GeminiIcon({ size = 18, gradientId = 'gemini-star-grad' }: { size?: number; gradientId?: string }) {
+function GeminiIcon({
+  size = 18,
+  gradientId = 'gemini-star-grad',
+  active = false,
+}: {
+  size?: number;
+  gradientId?: string;
+  active?: boolean;
+}) {
   return (
     <svg
       width={size}
@@ -19,7 +26,7 @@ function GeminiIcon({ size = 18, gradientId = 'gemini-star-grad' }: { size?: num
       viewBox="0 0 28 28"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0"
+      className={`gemini-sparkle shrink-0 ${active ? 'gemini-sparkle-active' : ''}`}
       aria-hidden="true"
     >
       <defs>
@@ -31,10 +38,9 @@ function GeminiIcon({ size = 18, gradientId = 'gemini-star-grad' }: { size?: num
           y2="2"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="#1BA1E3" />
-          <stop offset="48%" stopColor="#5489D6" />
-          <stop offset="78%" stopColor="#9B72CB" />
-          <stop offset="100%" stopColor="#D96570" />
+          <stop className="gemini-gradient-stop gemini-stop-blue" offset="0%" stopColor="#1BA1E3" />
+          <stop className="gemini-gradient-stop gemini-stop-violet" offset="48%" stopColor="#5489D6" />
+          <stop className="gemini-gradient-stop gemini-stop-rose" offset="100%" stopColor="#D96570" />
         </linearGradient>
       </defs>
       <path
@@ -42,6 +48,30 @@ function GeminiIcon({ size = 18, gradientId = 'gemini-star-grad' }: { size?: num
         fill={`url(#${gradientId})`}
       />
     </svg>
+  );
+}
+
+function AnimatedReply({ text }: { text: string }) {
+  let wordIndex = 0;
+
+  return (
+    <p className="gemini-reply-text">
+      {text.split(/(\s+)/).map((part, index) => {
+        if (!part) return null;
+        if (/^\s+$/.test(part)) return part;
+
+        const delay = Math.min(wordIndex++ * 14, 280);
+        return (
+          <span
+            key={index}
+            className="gemini-reply-word"
+            style={{ animationDelay: `${delay}ms` }}
+          >
+            {part}
+          </span>
+        );
+      })}
+    </p>
   );
 }
 
@@ -270,7 +300,7 @@ export function AskGeminiDrawer({
         aria-label={lang === 'hi' ? 'Gemini से सहायता लें' : 'Open Ask Gemini help drawer'}
         aria-expanded={open}
       >
-        <GeminiIcon size={18} gradientId="gemini-fab-grad" />
+        <GeminiIcon size={18} gradientId="gemini-fab-grad" active={open || loading} />
         <span className="whitespace-nowrap">{lang === 'hi' ? 'Gemini से पूछें' : 'Ask Gemini'}</span>
       </button>
 
@@ -314,7 +344,7 @@ export function AskGeminiDrawer({
               {offlineMode ? (
                 <WifiOff className="h-4 w-4" />
               ) : (
-                <GeminiIcon size={18} gradientId="gemini-header-grad" />
+                <GeminiIcon size={18} gradientId="gemini-header-grad" active={open || loading} />
               )}
             </span>
             <div className="min-w-0">
@@ -367,7 +397,7 @@ export function AskGeminiDrawer({
                     type="button"
                     onClick={() => void sendQuestion(label)}
                     disabled={loading}
-                    className="press-tactile rounded-full border px-3 py-1.5 text-left text-xs font-medium disabled:opacity-60 cursor-pointer"
+                    className="press-tactile gemini-quick-pill rounded-full border px-3 py-1.5 text-left text-xs font-medium disabled:opacity-60 cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-subtle)',
                       borderColor: 'var(--border-hairline)',
@@ -429,7 +459,9 @@ export function AskGeminiDrawer({
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className="max-w-[88%] rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed sm:text-[13px]"
+                    className={`max-w-[88%] rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed sm:text-[13px] ${
+                      msg.role === 'assistant' ? 'gemini-reply-bubble' : ''
+                    }`}
                     style={
                       msg.role === 'user'
                         ? {
@@ -472,7 +504,11 @@ export function AskGeminiDrawer({
                             : 'Gemini'}
                       </div>
                     )}
-                    <p>{msg.text}</p>
+                    {msg.role === 'assistant' ? (
+                      <AnimatedReply text={msg.text} />
+                    ) : (
+                      <p>{msg.text}</p>
+                    )}
                   </div>
                 </div>
               ))}
@@ -480,15 +516,26 @@ export function AskGeminiDrawer({
               {loading && (
                 <div className="flex justify-start">
                   <div
-                    className="inline-flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
+                    className="gemini-thinking-bubble w-64 max-w-[88%] rounded-2xl border px-4 py-3"
                     style={{
                       backgroundColor: 'var(--bg-canvas)',
                       borderColor: 'var(--border-hairline)',
-                      color: 'var(--text-muted)',
                     }}
+                    role="status"
+                    aria-label={lang === 'hi' ? 'Gemini सोच रहा है' : 'Gemini is thinking'}
                   >
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" style={{ color: 'var(--accent)' }} />
-                    <span>{lang === 'hi' ? 'सोच रहे हैं...' : 'Checking guidance...'}</span>
+                    <span className="sr-only">
+                      {lang === 'hi' ? 'सोच रहे हैं...' : 'Gemini is thinking...'}
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <GeminiIcon size={17} gradientId="gemini-thinking-grad" active />
+                      <div className="gemini-aurora-bar" aria-hidden="true" />
+                    </div>
+                    <div className="gemini-thinking-dots mt-3" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
                   </div>
                 </div>
               )}
@@ -505,10 +552,9 @@ export function AskGeminiDrawer({
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <div
-            className="flex items-center gap-2 rounded-xl border p-1.5"
+            className="gemini-input-shell flex items-center gap-2 rounded-xl p-1.5"
             style={{
               backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-strong)',
             }}
           >
             <input
@@ -526,7 +572,7 @@ export function AskGeminiDrawer({
             <button
               type="submit"
               disabled={loading || !question.trim()}
-              className="press-tactile inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg disabled:opacity-45 cursor-pointer"
+              className="press-tactile gemini-send-button inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg disabled:opacity-45 cursor-pointer"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--accent-contrast)',

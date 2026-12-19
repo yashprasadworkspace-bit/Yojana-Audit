@@ -225,11 +225,11 @@
   transform: scale(0.98);
 }
 
-/* Slide-over Ask Gemini drawer (GPU transform + opacity, zero backdrop blur) */
+/* Slide-over Ask Gemini drawer */
 .help-scrim {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 220ms var(--ease-civic);
+  transition: opacity 280ms var(--ease-civic);
 }
 
 .help-scrim[data-open="true"] {
@@ -238,12 +238,237 @@
 }
 
 .help-drawer {
-  transform: translate3d(100%, 0, 0);
-  transition: transform 280ms var(--ease-civic);
+  transform: translateX(100%);
+  transition: transform 420ms cubic-bezier(0.22, 1.18, 0.36, 1);
+  backface-visibility: hidden;
+  will-change: transform;
 }
 
 .help-drawer[data-open="true"] {
-  transform: translate3d(0, 0, 0);
+  transform: translateX(0);
+}
+
+.gemini-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.gemini-sparkle-active {
+  animation: gemini-sparkle-pulse 4.8s ease-in-out infinite;
+}
+
+.gemini-sparkle-active .gemini-gradient-stop {
+  animation-duration: 2.8s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.gemini-sparkle-active .gemini-stop-blue {
+  animation-name: gemini-stop-blue;
+}
+
+.gemini-sparkle-active .gemini-stop-violet {
+  animation-name: gemini-stop-violet;
+}
+
+.gemini-sparkle-active .gemini-stop-rose {
+  animation-name: gemini-stop-rose;
+}
+
+@keyframes gemini-sparkle-pulse {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(14deg) scale(1.08);
+  }
+}
+
+@keyframes gemini-stop-blue {
+  0%,
+  100% {
+    stop-color: #1ba1e3;
+  }
+  50% {
+    stop-color: #43d5c7;
+  }
+}
+
+@keyframes gemini-stop-violet {
+  0%,
+  100% {
+    stop-color: #5489d6;
+  }
+  50% {
+    stop-color: #bd78d2;
+  }
+}
+
+@keyframes gemini-stop-rose {
+  0%,
+  100% {
+    stop-color: #d96570;
+  }
+  50% {
+    stop-color: #f0a36d;
+  }
+}
+
+.gemini-thinking-bubble,
+.gemini-reply-bubble {
+  animation: gemini-reply-enter 260ms var(--ease-civic) both;
+}
+
+@keyframes gemini-reply-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gemini-reply-text {
+  white-space: pre-wrap;
+}
+
+.gemini-reply-word {
+  display: inline-block;
+  animation: gemini-word-reveal 260ms var(--ease-civic) both;
+}
+
+@keyframes gemini-word-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gemini-aurora-bar {
+  height: 6px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    #1ba1e3 0%,
+    #5489d6 28%,
+    #9b72cb 54%,
+    #d96570 76%,
+    #1ba1e3 100%
+  );
+  background-size: 220% 100%;
+  animation: gemini-aurora-flow 1.8s ease-in-out infinite;
+}
+
+@keyframes gemini-aurora-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.gemini-thinking-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gemini-thinking-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: var(--accent);
+  opacity: 0.3;
+  animation: gemini-dot-pulse 1s ease-in-out infinite;
+}
+
+.gemini-thinking-dots span:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.gemini-thinking-dots span:nth-child(3) {
+  animation-delay: 280ms;
+}
+
+@keyframes gemini-dot-pulse {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0) scale(0.9);
+  }
+  30% {
+    opacity: 0.9;
+    transform: translateY(-2px) scale(1);
+  }
+}
+
+.gemini-input-shell {
+  border: 1px solid var(--border-strong);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.gemini-input-shell:focus-within {
+  border-color: transparent;
+  background-image:
+    linear-gradient(var(--bg-canvas), var(--bg-canvas)),
+    linear-gradient(110deg, #1ba1e3, #5489d6, #9b72cb, #d96570, #1ba1e3);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size: 100% 100%, 220% 220%;
+  animation: gemini-focus-flow 3s linear infinite;
+  box-shadow: 0 0 0 1px rgba(84, 137, 214, 0.18);
+}
+
+@keyframes gemini-focus-flow {
+  0% {
+    background-position: 0 0, 0% 50%;
+  }
+  100% {
+    background-position: 0 0, 100% 50%;
+  }
+}
+
+.gemini-quick-pill,
+.gemini-send-button {
+  transition:
+    transform 160ms var(--ease-civic),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.gemini-quick-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--accent-border);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+.gemini-quick-pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.gemini-send-button:hover:not(:disabled) {
+  transform: scale(1.06);
+  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.2);
+}
+
+.gemini-send-button:active:not(:disabled) {
+  transform: scale(0.93);
 }
 
 /* Button loading shimmer */
@@ -357,11 +582,22 @@
   .animate-card-enter,
   .animate-count-tick,
   .live-dot,
-  .btn-shimmer-active::after {
+  .btn-shimmer-active::after,
+  .gemini-sparkle-active,
+  .gemini-sparkle-active .gemini-gradient-stop,
+  .gemini-thinking-bubble,
+  .gemini-reply-bubble,
+  .gemini-reply-word,
+  .gemini-aurora-bar,
+  .gemini-thinking-dots span {
     animation: none !important;
     opacity: 1 !important;
     stroke-dashoffset: 0 !important;
     transform: none !important;
+  }
+
+  .gemini-reply-word {
+    display: inline;
   }
 
   .theme-surface,
@@ -369,7 +605,25 @@
   .help-scrim,
   .help-drawer,
   .drawer-collapse,
-  .tab-slider {
+  .tab-slider,
+  .gemini-input-shell,
+  .gemini-quick-pill,
+  .gemini-send-button {
     transition: none !important;
+  }
+
+  .gemini-input-shell:focus-within {
+    animation: none !important;
+    background-image: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-border);
+  }
+
+  .gemini-quick-pill:hover:not(:disabled),
+  .gemini-quick-pill:active:not(:disabled),
+  .gemini-send-button:hover:not(:disabled),
+  .gemini-send-button:active:not(:disabled) {
+    transform: none !important;
+    box-shadow: none !important;
   }
 }
