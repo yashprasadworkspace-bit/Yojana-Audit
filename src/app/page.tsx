@@ -47,74 +47,6 @@ const EDUCATION_LEVELS: EducationLevel[] = [
   'Diploma/ITI',
 ];
 
-const DEMO_PRESETS: Array<{
-  id: string;
-  labelEn: string;
-  labelHi: string;
-  queryEn: string;
-  queryHi: string;
-  profile: UserProfile;
-}> = [
-  {
-    id: 'up-ug-female',
-    labelEn: 'UP · B.Tech Female · ₹1.8L',
-    labelHi: 'यूपी · बीटेक छात्रा · ₹1.8 लाख',
-    queryEn: 'Female B.Tech student from Uttar Pradesh, OBC category, family income 1.8 lakh per year, scored 84%',
-    queryHi: 'उत्तर प्रदेश की OBC छात्रा, बीटेक (स्नातक), सालाना आय 1.8 लाख, 84% अंक',
-    profile: {
-      state: 'Uttar Pradesh',
-      age: 19,
-      annualIncomeInr: 180000,
-      category: 'OBC',
-      gender: 'Female',
-      educationLevel: 'Undergraduate',
-      marksPercent: 84,
-    },
-  },
-  {
-    id: 'mh-ews-ug',
-    labelEn: 'Maharashtra · EWS UG · ₹4.2L',
-    labelHi: 'महाराष्ट्र · EWS स्नातक · ₹4.2 लाख',
-    queryEn: 'Male undergraduate student from Maharashtra, EWS category, annual family income 4.2 lakh, 81% marks',
-    queryHi: 'महाराष्ट्र का EWS छात्र, स्नातक, वार्षिक आय 4.2 लाख, 81% अंक',
-    profile: {
-      state: 'Maharashtra',
-      age: 18,
-      annualIncomeInr: 420000,
-      category: 'EWS',
-      gender: 'Male',
-      educationLevel: 'Undergraduate',
-      marksPercent: 81,
-    },
-  },
-  {
-    id: 'ka-sc-diploma',
-    labelEn: 'Karnataka · SC Diploma · ₹2L',
-    labelHi: 'कर्नाटक · SC डिप्लोमा · ₹2 लाख',
-    queryEn: 'SC student in Karnataka doing Polytechnic Diploma, family income 2 lakh/yr, 72% marks',
-    queryHi: 'कर्नाटक में SC डिप्लोमा छात्र, पारिवारिक आय 2 लाख सालाना, 72% अंक',
-    profile: {
-      state: 'Karnataka',
-      age: 17,
-      annualIncomeInr: 200000,
-      category: 'SC',
-      gender: 'Any',
-      educationLevel: 'Diploma/ITI',
-      marksPercent: 72,
-    },
-  },
-];
-
-const INITIAL_PROFILE: UserProfile = {
-  state: 'Uttar Pradesh',
-  age: 19,
-  annualIncomeInr: 180000,
-  category: 'OBC',
-  gender: 'Female',
-  educationLevel: 'Undergraduate',
-  marksPercent: 84,
-};
-
 function readSavedDocs(): Record<string, boolean> {
   if (typeof window === 'undefined') return {};
   try {
@@ -153,6 +85,7 @@ function shouldPlayIntroOnce(): boolean {
 function countActiveFields(profile: Partial<UserProfile>): number {
   let count = 0;
   if (profile.state) count += 1;
+  if (profile.age !== undefined && !Number.isNaN(profile.age)) count += 1;
   if (profile.annualIncomeInr !== undefined && !Number.isNaN(profile.annualIncomeInr)) count += 1;
   if (profile.category) count += 1;
   if (profile.gender) count += 1;
@@ -172,7 +105,7 @@ function formatCompactIncome(amount: number): string {
   return `₹${amount}`;
 }
 
-function formatProfileSummary(profile: UserProfile, lang: 'en' | 'hi'): string {
+function formatProfileSummary(profile: Partial<UserProfile>, lang: 'en' | 'hi'): string {
   const parts: string[] = [];
   if (profile.state) {
     const shortStates: Record<string, string> = {
@@ -205,6 +138,66 @@ function formatProfileSummary(profile: UserProfile, lang: 'en' | 'hi'): string {
   return parts.join(' · ');
 }
 
+function hasRequiredProfileFields(
+  profile: Partial<UserProfile>
+): profile is Partial<UserProfile> &
+  Pick<UserProfile, 'state' | 'annualIncomeInr' | 'category' | 'educationLevel'> {
+  return Boolean(
+    profile.state &&
+      profile.annualIncomeInr !== undefined &&
+      profile.category &&
+      profile.educationLevel
+  );
+}
+
+function getProfileMatches(
+  profile: Partial<UserProfile>,
+  nowMs: number
+): ReturnType<typeof matchAllSchemes> {
+  if (!hasRequiredProfileFields(profile)) return [];
+
+  const matches = matchAllSchemes(
+    {
+      state: profile.state,
+      age: profile.age ?? 0,
+      annualIncomeInr: profile.annualIncomeInr,
+      category: profile.category,
+      gender: profile.gender ?? 'Any',
+      educationLevel: profile.educationLevel,
+      marksPercent: profile.marksPercent,
+    },
+    schemesData as SchemeRule[],
+    nowMs
+  );
+
+  return matches.map((match) => {
+    const missingFields = [...match.missingFields];
+    const failedRules = match.failedRules.filter((rule) => {
+      if (profile.age === undefined && rule.startsWith('Age ')) return false;
+      if (profile.gender === undefined && rule.startsWith('Restricted to ')) return false;
+      return true;
+    });
+
+    if (
+      profile.age === undefined &&
+      (match.scheme.rules.minAge !== undefined || match.scheme.rules.maxAge !== undefined)
+    ) {
+      missingFields.push('Age');
+    }
+    if (profile.gender === undefined && match.scheme.rules.gender && match.scheme.rules.gender !== 'Any') {
+      missingFields.push('Gender');
+    }
+
+    const status: MatchStatus = failedRules.length
+      ? 'NOT_ELIGIBLE'
+      : missingFields.length
+        ? 'NEEDS_CHECK'
+        : 'ELIGIBLE';
+
+    return { ...match, failedRules, missingFields, status };
+  });
+}
+
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [themeHydrated, setThemeHydrated] = useState(false);
@@ -217,7 +210,7 @@ export default function App() {
 
   // Core eligibility state
   const [query, setQuery] = useState('');
-  const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
+  const [profile, setProfile] = useState<Partial<UserProfile>>({});
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MatchStatus>('ELIGIBLE');
   const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
@@ -271,9 +264,10 @@ export default function App() {
     };
   }, [introPhase]);
 
-  const results = useMemo(() => {
-    return matchAllSchemes(profile, schemesData as SchemeRule[], referenceNowMs);
-  }, [profile, referenceNowMs]);
+  const results = useMemo(
+    () => getProfileMatches(profile, referenceNowMs),
+    [profile, referenceNowMs]
+  );
 
   const grouped = useMemo(() => {
     return {
@@ -283,14 +277,9 @@ export default function App() {
     };
   }, [results]);
 
-  const hasProfileChanges =
-    profile.state !== INITIAL_PROFILE.state ||
-    profile.age !== INITIAL_PROFILE.age ||
-    profile.annualIncomeInr !== INITIAL_PROFILE.annualIncomeInr ||
-    profile.category !== INITIAL_PROFILE.category ||
-    profile.gender !== INITIAL_PROFILE.gender ||
-    profile.educationLevel !== INITIAL_PROFILE.educationLevel ||
-    profile.marksPercent !== INITIAL_PROFILE.marksPercent;
+  const hasProfileChanges = Object.values(profile).some(
+    (value) => value !== undefined && value !== ''
+  );
   const profileSummary = useMemo(() => formatProfileSummary(profile, lang), [profile, lang]);
   const currentList = grouped[activeTab];
   const profileAnimKey = useMemo(
@@ -328,8 +317,8 @@ export default function App() {
       if (extractedCount === 0) {
         setParseError(
           lang === 'hi'
-            ? 'कोई पात्रता जानकारी नहीं मिली। कृपया राज्य, आय, श्रेणी या अंक लिखें।'
-            : 'No eligibility parameters detected locally. Mention state, income, category, or marks.'
+            ? 'कोई जानकारी नहीं मिली। कृपया प्रोफ़ाइल फ़िल्टर भरें या जानकारी फिर से लिखें।'
+            : 'No profile details were detected. Enter your information or adjust Profile Filters.'
         );
         return;
       }
@@ -404,23 +393,18 @@ export default function App() {
     }
   };
 
-  const handlePresetClick = (preset: (typeof DEMO_PRESETS)[number]) => {
-    setParseError(null);
-    setParseNote(null);
-    setQuery(lang === 'hi' ? preset.queryHi : preset.queryEn);
-    setProfile({ ...preset.profile });
-    setActiveTab('ELIGIBLE');
-  };
-
   const handleResetProfile = () => {
-    setProfile({ ...INITIAL_PROFILE });
+    setProfile({});
     setQuery('');
     setParseError(null);
     setParseNote(null);
     setActiveTab('ELIGIBLE');
   };
 
-  const updateField = <K extends keyof UserProfile>(key: K, value: UserProfile[K]) => {
+  const updateField = <K extends keyof UserProfile>(
+    key: K,
+    value: UserProfile[K] | undefined
+  ) => {
     setProfile((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -638,8 +622,8 @@ export default function App() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   lang === 'hi'
-                    ? 'राज्य, आय, श्रेणी, शिक्षा और अंक लिखें...'
-                    : 'Enter state, income, category, education, and marks...'
+                    ? 'राज्य, शिक्षा, श्रेणी और वार्षिक पारिवारिक आय दर्ज करें...'
+                    : 'Enter your state, education, category, and annual family income...'
                 }
                 className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none sm:text-[15px]"
                 style={{ color: 'var(--text-primary)' }}
@@ -669,6 +653,12 @@ export default function App() {
                 )}
               </button>
             </form>
+
+            <p className="mt-2 text-left text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              {lang === 'hi'
+                ? 'आवश्यक: राज्य, शिक्षा स्तर/कोर्स, श्रेणी, वार्षिक पारिवारिक आय। सहायक (वैकल्पिक): लिंग, पिछली परीक्षा के अंक/प्रतिशत।'
+                : 'Required: State, education level/course, category, annual family income. Helpful (optional): gender, last exam marks/percentage.'}
+            </p>
 
             {/* Feedback banners */}
             {parseError && (
@@ -710,24 +700,6 @@ export default function App() {
               </p>
             )}
 
-            {/* 3 Demo Preset Pills */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {DEMO_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handlePresetClick(preset)}
-                  className="press-tactile rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-hairline)',
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  {lang === 'hi' ? preset.labelHi : preset.labelEn}
-                </button>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -784,7 +756,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Smooth Expand/Collapse 6-field Drawer */}
+          {/* Expandable Profile Filters */}
           <div className="drawer-collapse" data-open={drawerOpen ? 'true' : 'false'}>
             <div className="drawer-inner">
               <div
@@ -799,7 +771,7 @@ export default function App() {
                 <label className="flex flex-col gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                   <span>{lang === 'hi' ? 'राज्य (State)' : 'State'}</span>
                   <select
-                    value={profile.state}
+                    value={profile.state ?? ''}
                     onChange={(e) => updateField('state', e.target.value)}
                     className="theme-surface h-10 rounded-lg border px-3 text-sm font-medium outline-none"
                     style={{
@@ -808,6 +780,9 @@ export default function App() {
                       color: 'var(--text-primary)',
                     }}
                   >
+                    <option value="">
+                      {lang === 'hi' ? 'राज्य चुनें' : 'Select a state'}
+                    </option>
                     {INDIAN_STATES.map((st) => (
                       <option key={st} value={st}>
                         {st}
@@ -824,14 +799,13 @@ export default function App() {
                     min={0}
                     max={50000000}
                     step={10000}
-                    value={profile.annualIncomeInr}
+                    value={profile.annualIncomeInr ?? ''}
                     onChange={(e) =>
                       updateField(
                         'annualIncomeInr',
-                        e.target.value === '' ? 0 : Number(e.target.value)
+                        e.target.value === '' ? undefined : Number(e.target.value)
                       )
                     }
-                    placeholder="200000"
                     className="theme-surface h-10 rounded-lg border px-3 font-mono text-sm font-medium tabular-nums outline-none"
                     style={{
                       backgroundColor: 'var(--bg-canvas)',
@@ -845,8 +819,13 @@ export default function App() {
                 <label className="flex flex-col gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                   <span>{lang === 'hi' ? 'श्रेणी (Category)' : 'Category'}</span>
                   <select
-                    value={profile.category}
-                    onChange={(e) => updateField('category', e.target.value as Category)}
+                    value={profile.category ?? ''}
+                    onChange={(e) =>
+                      updateField(
+                        'category',
+                        e.target.value === '' ? undefined : (e.target.value as Category)
+                      )
+                    }
                     className="theme-surface h-10 rounded-lg border px-3 text-sm font-medium outline-none"
                     style={{
                       backgroundColor: 'var(--bg-canvas)',
@@ -854,6 +833,9 @@ export default function App() {
                       color: 'var(--text-primary)',
                     }}
                   >
+                    <option value="">
+                      {lang === 'hi' ? 'श्रेणी चुनें' : 'Select a category'}
+                    </option>
                     {CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
@@ -866,8 +848,10 @@ export default function App() {
                 <label className="flex flex-col gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                   <span>{lang === 'hi' ? 'लिंग (Gender)' : 'Gender'}</span>
                   <select
-                    value={profile.gender}
-                    onChange={(e) => updateField('gender', e.target.value as Gender)}
+                    value={profile.gender ?? ''}
+                    onChange={(e) =>
+                      updateField('gender', e.target.value === '' ? undefined : (e.target.value as Gender))
+                    }
                     className="theme-surface h-10 rounded-lg border px-3 text-sm font-medium outline-none"
                     style={{
                       backgroundColor: 'var(--bg-canvas)',
@@ -875,6 +859,9 @@ export default function App() {
                       color: 'var(--text-primary)',
                     }}
                   >
+                    <option value="">
+                      {lang === 'hi' ? 'लिंग चुनें' : 'Select gender'}
+                    </option>
                     {GENDERS.map((g) => (
                       <option key={g} value={g}>
                         {g}
@@ -887,9 +874,12 @@ export default function App() {
                 <label className="flex flex-col gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                   <span>{lang === 'hi' ? 'शिक्षा स्तर (Education)' : 'Education'}</span>
                   <select
-                    value={profile.educationLevel}
+                    value={profile.educationLevel ?? ''}
                     onChange={(e) =>
-                      updateField('educationLevel', e.target.value as EducationLevel)
+                      updateField(
+                        'educationLevel',
+                        e.target.value === '' ? undefined : (e.target.value as EducationLevel)
+                      )
                     }
                     className="theme-surface h-10 rounded-lg border px-3 text-sm font-medium outline-none"
                     style={{
@@ -898,6 +888,9 @@ export default function App() {
                       color: 'var(--text-primary)',
                     }}
                   >
+                    <option value="">
+                      {lang === 'hi' ? 'शिक्षा स्तर चुनें' : 'Select education level'}
+                    </option>
                     {EDUCATION_LEVELS.map((ed) => (
                       <option key={ed} value={ed}>
                         {ed}
@@ -921,7 +914,6 @@ export default function App() {
                         e.target.value === '' ? undefined : Number(e.target.value)
                       )
                     }
-                    placeholder="75"
                     className="theme-surface h-10 rounded-lg border px-3 font-mono text-sm font-medium tabular-nums outline-none"
                     style={{
                       backgroundColor: 'var(--bg-canvas)',
@@ -1005,14 +997,22 @@ export default function App() {
               }}
             >
               <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {lang === 'hi'
-                  ? 'इस श्रेणी में कोई योजना नहीं मिली।'
-                  : 'No schemes match this status bucket right now.'}
+                {!hasRequiredProfileFields(profile)
+                  ? lang === 'hi'
+                    ? 'योजना मिलान देखने के लिए आवश्यक प्रोफ़ाइल फ़ील्ड भरें।'
+                    : 'Complete the required profile fields to see scheme matches.'
+                  : lang === 'hi'
+                    ? 'इस श्रेणी में कोई योजना नहीं मिली।'
+                    : 'No schemes match this status bucket right now.'}
               </p>
               <p className="mt-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                {lang === 'hi'
-                  ? 'अन्य टैब देखें या प्रोफ़ाइल फ़िल्टर समायोजित करें।'
-                  : 'Try opening the profile filter drawer or checking another tab.'}
+                {!hasRequiredProfileFields(profile)
+                  ? lang === 'hi'
+                    ? 'राज्य, शिक्षा स्तर, श्रेणी और वार्षिक पारिवारिक आय आवश्यक हैं।'
+                    : 'State, education level, category, and annual family income are required.'
+                  : lang === 'hi'
+                    ? 'अन्य टैब देखें या प्रोफ़ाइल फ़िल्टर समायोजित करें।'
+                    : 'Adjust Profile Filters or check another status tab.'}
               </p>
               <div className="mt-4 flex items-center justify-center gap-2">
                 <button
@@ -1074,7 +1074,6 @@ export default function App() {
         activeTab={activeTab}
         offlineMode={mode === 'offline'}
         lang={lang}
-        onOpenFilters={() => setDrawerOpen(true)}
       />
     </div>
   );

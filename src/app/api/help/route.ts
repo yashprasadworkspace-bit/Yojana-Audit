@@ -18,8 +18,8 @@ const HelpRequestSchema = z.object({
 
 function fallbackReply(lang: 'en' | 'hi'): string {
   return lang === 'hi'
-    ? 'Gemini सहायता अभी उपलब्ध नहीं है। ऑफ़लाइन मार्गदर्शन, प्रोफ़ाइल फ़िल्टर या डेमो प्रीसेट का उपयोग करें और आधिकारिक पोर्टल पर जानकारी सत्यापित करें।'
-    : 'Gemini help is unavailable right now. Use Offline Mode, profile filters, or Demo Presets, and verify scheme details on the official portal.';
+    ? 'Gemini सहायता अभी उपलब्ध नहीं है। ऑफ़लाइन मोड या प्रोफ़ाइल फ़िल्टर का उपयोग करें और आधिकारिक पोर्टल पर जानकारी सत्यापित करें।'
+    : 'Gemini help is unavailable right now. Use Offline Mode or Profile Filters, and verify scheme details on the official portal.';
 }
 
 function errorResponse(

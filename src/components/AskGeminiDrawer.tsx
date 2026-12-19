@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   Send,
-  SlidersHorizontal,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -76,11 +75,10 @@ function AnimatedReply({ text }: { text: string }) {
 }
 
 interface AskGeminiDrawerProps {
-  profile: UserProfile;
+  profile: Partial<UserProfile>;
   activeTab: MatchStatus;
   offlineMode: boolean;
   lang: 'en' | 'hi';
-  onOpenFilters: () => void;
 }
 
 interface ChatMessage {
@@ -90,35 +88,12 @@ interface ChatMessage {
   source?: 'ai' | 'offline' | 'fallback';
 }
 
-const QUICK_CHIPS: Array<{ id: string; en: string; hi: string }> = [
-  {
-    id: 'needs-check',
-    en: 'Why did I get Needs Check?',
-    hi: 'मुझे "जाँच आवश्यक" क्यों मिला?',
-  },
-  {
-    id: 'income-gap',
-    en: 'Income gap rules',
-    hi: 'आय सीमा के नियम',
-  },
-  {
-    id: 'offline-vs-ai',
-    en: 'Offline Mode vs AI',
-    hi: 'ऑफ़लाइन मोड बनाम AI',
-  },
-  {
-    id: 'doc-checklist',
-    en: 'Document checklist help',
-    hi: 'दस्तावेज़ सूची सहायता',
-  },
-];
-
-function getOfflineChipGuidance(question: string, lang: 'en' | 'hi'): string {
+function getOfflineGuidance(question: string, lang: 'en' | 'hi'): string {
   const q = question.toLowerCase();
   if (q.includes('needs check') || q.includes('जाँच')) {
     return lang === 'hi'
-      ? '"जाँच आवश्यक" का मतलब है कि कोई नियम असफल नहीं हुआ, लेकिन राज्य, आय, श्रेणी, लिंग, शिक्षा या अंक में से कोई आवश्यक फ़ील्ड खाली है। "प्रोफ़ाइल फ़िल्टर बदलें" खोलकर बाकी जानकारी भरें।'
-      : '"Needs Check" means zero rules failed, but a required field (such as state, income, category, gender, education, or marks) is missing. Open Adjust Profile Filters to complete those fields.';
+      ? '"जाँच आवश्यक" का मतलब है कि कोई नियम असफल नहीं हुआ, लेकिन पात्रता तय करने के लिए अतिरिक्त जानकारी चाहिए। प्रोफ़ाइल फ़िल्टर में जानकारी पूरी करें।'
+      : '"Needs Check" means no rule failed, but more information is needed to determine eligibility. Complete your details in Profile Filters.';
   }
   if (q.includes('income') || q.includes('आय')) {
     return lang === 'hi'
@@ -127,8 +102,8 @@ function getOfflineChipGuidance(question: string, lang: 'en' | 'hi'): string {
   }
   if (q.includes('offline') || q.includes('ऑफ़लाइन')) {
     return lang === 'hi'
-      ? 'ऑफ़लाइन मोड बिना AI कॉल के लोकल नियम-आधारित कीवर्ड पार्सिंग चलाता है। आप क्विक फ़िल्टर ड्रॉअर या डेमो प्रीसेट से तुरंत पात्रता जाँच सकते हैं।'
-      : 'Offline Mode extracts keywords locally without calling the AI parser. You can also use the Adjust Profile Filters drawer or Demo Presets to audit instantly with zero network dependency.';
+      ? 'ऑफ़लाइन मोड बिना AI कॉल के लोकल नियम-आधारित कीवर्ड पार्सिंग चलाता है। पात्रता जाँचने के लिए प्रोफ़ाइल फ़िल्टर का उपयोग करें।'
+      : 'Offline Mode extracts keywords locally without calling the AI parser. You can use Profile Filters to review your eligibility without a network connection.';
   }
   if (q.includes('document') || q.includes('दस्तावेज़')) {
     return lang === 'hi'
@@ -136,8 +111,8 @@ function getOfflineChipGuidance(question: string, lang: 'en' | 'hi'): string {
       : 'Click any document pill on a scheme card to mark it ready. Progress saves locally in your browser (localStorage), and no Aadhaar or bank details are ever collected.';
   }
   return lang === 'hi'
-    ? 'ऑफ़लाइन मोड सक्रिय है। कृपया "प्रोफ़ाइल फ़िल्टर बदलें" ड्रॉअर या डेमो प्रीसेट का उपयोग करें और अंतिम पुष्टि आधिकारिक .gov.in पोर्टल पर करें।'
-    : 'Offline Mode is active. Use the Adjust Profile Filters drawer or Demo Presets to audit your eligibility, and confirm final deadlines on the official .gov.in portal.';
+    ? 'ऑफ़लाइन मोड सक्रिय है। प्रोफ़ाइल फ़िल्टर का उपयोग करें और अंतिम पुष्टि आधिकारिक पोर्टल पर करें।'
+    : 'Offline Mode is active. Use Profile Filters to review your eligibility and confirm final details on the official portal.';
 }
 
 export function AskGeminiDrawer({
@@ -145,7 +120,6 @@ export function AskGeminiDrawer({
   activeTab,
   offlineMode,
   lang,
-  onOpenFilters,
 }: AskGeminiDrawerProps) {
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
@@ -201,7 +175,7 @@ export function AskGeminiDrawer({
           id: createMessageId('o'),
           role: 'assistant',
           source: 'offline',
-          text: getOfflineChipGuidance(trimmed, lang),
+          text: getOfflineGuidance(trimmed, lang),
         },
       ]);
       return;
@@ -253,7 +227,7 @@ export function AskGeminiDrawer({
           id: createMessageId('o'),
           role: 'assistant',
           source: 'offline',
-          text: getOfflineChipGuidance(trimmed, lang),
+          text: getOfflineGuidance(trimmed, lang),
         },
       ]);
     } catch {
@@ -271,7 +245,7 @@ export function AskGeminiDrawer({
           id: createMessageId('o'),
           role: 'assistant',
           source: 'offline',
-          text: getOfflineChipGuidance(trimmed, lang),
+          text: getOfflineGuidance(trimmed, lang),
         },
       ]);
     } finally {
@@ -381,73 +355,6 @@ export function AskGeminiDrawer({
 
         {/* Drawer body */}
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {/* Quick-fix chips */}
-          <div>
-            <p className="mb-2.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              {lang === 'hi' ? 'त्वरित प्रश्न' : 'Quick help'}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {QUICK_CHIPS.map((chip) => {
-                const label = lang === 'hi' ? chip.hi : chip.en;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    onClick={() => void sendQuestion(label)}
-                    disabled={loading}
-                    className="press-tactile gemini-quick-pill rounded-full border px-3 py-1.5 text-left text-xs font-medium disabled:opacity-60 cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-subtle)',
-                      borderColor: 'var(--border-hairline)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Empty state guidance */}
-          {messages.length === 0 && (
-            <div
-              className="mt-5 rounded-xl border p-4 text-xs leading-relaxed"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              <p className="font-medium" style={{ color: 'var(--text-primary)' }}>
-                {lang === 'hi'
-                  ? 'मैं आपकी क्या मदद कर सकता हूँ?'
-                  : 'Need help reading your audit?'}
-              </p>
-              <p className="mt-1">
-                {lang === 'hi'
-                  ? 'ऊपर दिए गए प्रश्न चुनें या नीचे लिखें। हम कभी भी आधार, फ़ोन या बैंक विवरण नहीं मांगते।'
-                  : 'Pick a quick question above or ask anything about missing fields, rupee gaps, or documents. Zero-PII: never share Aadhaar, phone, or bank numbers.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onOpenFilters();
-                }}
-                className="press-tactile mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--accent)',
-                }}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                <span>{lang === 'hi' ? 'प्रोफ़ाइल फ़िल्टर खोलें' : 'Open Profile Filters'}</span>
-              </button>
-            </div>
-          )}
-
           {/* Messages */}
           {messages.length > 0 && (
             <div className="mt-5 space-y-3">
@@ -561,7 +468,9 @@ export function AskGeminiDrawer({
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={
-                lang === 'hi' ? 'पात्रता या नियमों पर प्रश्न पूछें...' : 'Ask about rules, gaps, or documents...'
+                lang === 'hi'
+                  ? 'पात्रता नियमों पर प्रश्न पूछें...'
+                  : 'Ask about eligibility rules, income limits, or required documents...'
               }
               className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-xs outline-none sm:text-sm"
               style={{ color: 'var(--text-primary)' }}
