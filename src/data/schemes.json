@@ -1,0 +1,97 @@
+[
+  {
+    "id": "nsp-nmms",
+    "name": "National Means-cum-Merit Scholarship (NMMS)",
+    "level": "Central",
+    "benefitSummary": "₹12,000 per year (₹1,000/month) for Class 9 to 12 students",
+    "sourceUrl": "https://scholarships.gov.in/",
+    "lastVerified": "2026-12-01",
+    "requiredDocs": [
+      "Income Certificate",
+      "Class 8 Marksheet",
+      "Bank Passbook (Aadhaar-seeded)",
+      "School Bonafide Certificate"
+    ],
+    "rules": {
+      "maxIncomeInr": 350000,
+      "educationLevels": ["Class 9-10", "Class 11-12"],
+      "minMarksPercent": 55
+    }
+  },
+  {
+    "id": "nsp-pre-matric-sc",
+    "name": "Pre-Matric Scholarship for SC Students",
+    "level": "Central",
+    "benefitSummary": "Annual academic allowance + tuition support",
+    "sourceUrl": "https://scholarships.gov.in/",
+    "lastVerified": "2026-12-01",
+    "requiredDocs": [
+      "SC Caste Certificate",
+      "Income Certificate",
+      "Previous Year Marksheet",
+      "Bank Passbook"
+    ],
+    "rules": {
+      "maxIncomeInr": 250000,
+      "allowedCategories": ["SC"],
+      "educationLevels": ["Class 9-10"]
+    }
+  },
+  {
+    "id": "nsp-post-matric-obc",
+    "name": "PM-YASASVI Post-Matric Scholarship (OBC/EBC/DNT)",
+    "level": "Central",
+    "benefitSummary": "Tuition fee reimbursement + maintenance allowance",
+    "sourceUrl": "https://scholarships.gov.in/",
+    "lastVerified": "2026-12-01",
+    "requiredDocs": [
+      "OBC Certificate",
+      "Income Certificate",
+      "Previous Exam Marksheet",
+      "Domicile Certificate"
+    ],
+    "rules": {
+      "maxIncomeInr": 250000,
+      "allowedCategories": ["OBC"],
+      "educationLevels": ["Class 11-12", "Undergraduate", "Postgraduate", "Diploma/ITI"]
+    }
+  },
+  {
+    "id": "aicte-pragati-girls",
+    "name": "AICTE Pragati Scholarship for Girl Students",
+    "level": "Central",
+    "benefitSummary": "₹50,000 per year for technical degree/diploma",
+    "sourceUrl": "https://www.aicte-india.org/",
+    "lastVerified": "2026-12-01",
+    "requiredDocs": [
+      "Income Certificate",
+      "Admission Proof (AICTE Institute)",
+      "Class 12 / 10 Marksheet",
+      "Bank Passbook"
+    ],
+    "rules": {
+      "maxIncomeInr": 800000,
+      "gender": "Female",
+      "educationLevels": ["Undergraduate", "Diploma/ITI"]
+    }
+  },
+  {
+    "id": "myscheme-delhi-merit",
+    "name": "Delhi Post-Matric Merit Assistance (Sample State Rule)",
+    "level": "State",
+    "benefitSummary": "State-level fee & book assistance (verify exact slab on portal)",
+    "sourceUrl": "https://www.myscheme.gov.in/",
+    "lastVerified": "2026-11-15",
+    "requiredDocs": [
+      "Delhi Domicile Certificate",
+      "Income Certificate",
+      "Marksheet",
+      "Category Certificate (if applicable)"
+    ],
+    "rules": {
+      "states": ["Delhi"],
+      "maxIncomeInr": 300000,
+      "educationLevels": ["Class 11-12", "Undergraduate"]
+    }
+  }
+]
