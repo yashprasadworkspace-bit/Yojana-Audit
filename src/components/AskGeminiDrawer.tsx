@@ -60,7 +60,7 @@ function AnimatedReply({ text }: { text: string }) {
         if (!part) return null;
         if (/^\s+$/.test(part)) return part;
 
-        const delay = Math.min(wordIndex++ * 14, 280);
+        const delay = Math.min(wordIndex++ * 22, 420);
         return (
           <span
             key={index}
@@ -290,17 +290,15 @@ export function AskGeminiDrawer({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="press-tactile fixed right-5 bottom-5 z-40 inline-flex h-11 items-center gap-2 rounded-full border px-4 text-xs font-semibold sm:right-6 sm:bottom-6 cursor-pointer"
+        className="press-tactile gemini-ask-button fixed right-5 bottom-5 z-40 inline-flex h-11 items-center gap-2 rounded-full border px-4 text-xs font-semibold sm:right-6 sm:bottom-6 cursor-pointer"
         style={{
           backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-strong)',
           color: 'var(--text-primary)',
-          boxShadow: '0 8px 24px -6px rgba(15, 23, 42, 0.24)',
         }}
         aria-label={lang === 'hi' ? 'Gemini से सहायता लें' : 'Open Ask Gemini help drawer'}
         aria-expanded={open}
       >
-        <GeminiIcon size={18} gradientId="gemini-fab-grad" active={open || loading} />
+        <GeminiIcon size={18} gradientId="gemini-fab-grad" active />
         <span className="whitespace-nowrap">{lang === 'hi' ? 'Gemini से पूछें' : 'Ask Gemini'}</span>
       </button>
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import type { UserProfile } from '@/lib/types';
 
 const ProfileSchema = z.object({
   state: z.string().default('Delhi'),
@@ -14,6 +15,12 @@ const ProfileSchema = z.object({
   marksPercent: z.number().min(0).max(100).optional(),
 });
 
+function stripMarkdownCodeFence(text: string): string {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced?.[1].trim() ?? trimmed;
+}
+
 export async function POST(req: Request) {
   try {
     const { text } = await req.json();
@@ -21,7 +28,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Input text is required' }, { status: 400 });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       return NextResponse.json(
         { error: 'GEMINI_API_KEY not configured. Use Quick Form or Demo Presets.' },
@@ -31,7 +38,7 @@ export async function POST(req: Request) {
 
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       contents: `Extract a student/citizen profile from this English or Hindi sentence for Indian scholarship eligibility matching.
 Return ONLY valid JSON matching these exact keys:
 - state (string, e.g. "Delhi", "Maharashtra", "Jharkhand", "Uttar Pradesh")
@@ -48,7 +55,12 @@ User text: "${text}"`,
       },
     });
 
-    const raw = JSON.parse(response.text || '{}');
+    const responseText = response.text?.trim();
+    if (!responseText) {
+      throw new Error('Gemini returned an empty profile response');
+    }
+
+    const raw = JSON.parse(stripMarkdownCodeFence(responseText));
     const validated = ProfileSchema.safeParse(raw);
 
     if (!validated.success) {
@@ -58,9 +70,10 @@ User text: "${text}"`,
       );
     }
 
-    return NextResponse.json({ profile: validated.data });
+    const profile: UserProfile = validated.data;
+    return NextResponse.json({ profile });
   } catch (err) {
-    console.error('Parse route error:', err);
+    console.error("[/api/parse error]:", err);
     return NextResponse.json(
       { error: 'AI parsing failed. Please use the Quick Form or Demo Presets.' },
       { status: 500 }
