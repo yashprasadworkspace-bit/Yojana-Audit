@@ -17,9 +17,9 @@ const HelpRequestSchema = z.object({
 });
 
 const MODEL_CANDIDATES = [
-  { model: 'gemini-2.5-flash-lite', useThinkingConfig: false },
-  { model: 'gemini-2.5-flash', useThinkingConfig: false },
   { model: 'gemini-3.8-flash', useThinkingConfig: true },
+  { model: 'gemini-2.5-flash', useThinkingConfig: false },
+  { model: 'gemini-2.5-flash-lite', useThinkingConfig: false },
 ] as const;
 
 function fallbackReply(lang: 'en' | 'hi'): string {
@@ -63,7 +63,7 @@ async function generateWithFallback(ai: GoogleGenAI, contents: string) {
     } catch (error: any) {
       lastError = error;
       const status = error?.status ?? error?.error?.code;
-      if (status === 503 || status === 429) {
+      if (status === 503 || status === 429 || status === 404) {
         continue;
       }
       throw error;
@@ -145,4 +145,3 @@ User question: ${question}`;
     return errorResponse(lang, 502, 'GEMINI_REQUEST_FAILED', message, error);
   }
 }
-
