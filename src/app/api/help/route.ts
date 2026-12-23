@@ -54,17 +54,24 @@ async function generateWithFallback(ai: GoogleGenAI, contents: string) {
   let lastError: unknown;
 
   for (const candidate of MODEL_CANDIDATES) {
+    const t0 = Date.now();
     try {
-      return await ai.models.generateContent({
+      const result = await ai.models.generateContent({
         model: candidate.model,
         contents,
-        ...(candidate.useThinkingConfig
-          ? { config: { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } }
-          : {}),
+        config: {
+          maxOutputTokens: 250,
+          ...(candidate.useThinkingConfig
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
+        },
       });
+      console.log(`[/api/help] ok model=${candidate.model} ms=${Date.now() - t0}`);
+      return result;
     } catch (error: any) {
       lastError = error;
       const status = error?.status ?? error?.error?.code;
+      console.warn(`[/api/help] fail model=${candidate.model} status=${status} ms=${Date.now() - t0}`);
       if (status === 503 || status === 429 || status === 404) {
         continue;
       }
@@ -147,4 +154,5 @@ User question: ${question}`;
     return errorResponse(lang, 502, 'GEMINI_REQUEST_FAILED', message, error);
   }
 }
+
 
