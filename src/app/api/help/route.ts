@@ -17,9 +17,9 @@ const HelpRequestSchema = z.object({
 });
 
 const MODEL_CANDIDATES = [
-  { model: 'gemini-3.8-flash', useThinkingConfig: true },
-  { model: 'gemini-2.5-flash', useThinkingConfig: false },
   { model: 'gemini-2.5-flash-lite', useThinkingConfig: false },
+  { model: 'gemini-2.5-flash', useThinkingConfig: false },
+  { model: 'gemini-3.8-flash', useThinkingConfig: true },
 ] as const;
 
 function fallbackReply(lang: 'en' | 'hi'): string {
@@ -145,3 +145,4 @@ User question: ${question}`;
     return errorResponse(lang, 502, 'GEMINI_REQUEST_FAILED', message, error);
   }
 }
+
