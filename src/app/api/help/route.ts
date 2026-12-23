@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+﻿import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -15,6 +15,12 @@ const HelpRequestSchema = z.object({
   question: z.string().trim().min(1).max(2000),
   context: z.unknown().optional(),
 });
+
+const MODEL_CANDIDATES = [
+  { model: 'gemini-3.8-flash', useThinkingConfig: true },
+  { model: 'gemini-2.5-flash', useThinkingConfig: false },
+  { model: 'gemini-2.5-flash-lite', useThinkingConfig: false },
+] as const;
 
 function fallbackReply(lang: 'en' | 'hi'): string {
   return lang === 'hi'
@@ -40,6 +46,31 @@ function errorResponse(
     },
     { status }
   );
+}
+
+async function generateWithFallback(ai: GoogleGenAI, contents: string) {
+  let lastError: unknown;
+
+  for (const candidate of MODEL_CANDIDATES) {
+    try {
+      return await ai.models.generateContent({
+        model: candidate.model,
+        contents,
+        ...(candidate.useThinkingConfig
+          ? { config: { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } }
+          : {}),
+      });
+    } catch (error: any) {
+      lastError = error;
+      const status = error?.status ?? error?.error?.code;
+      if (status === 503 || status === 429) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw lastError;
 }
 
 export async function POST(request: Request) {
@@ -91,18 +122,14 @@ export async function POST(request: Request) {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: `You are a concise support guide for the YojanaAudit scholarship eligibility interface.
+    const prompt = `You are a concise support guide for the YojanaAudit scholarship eligibility interface.
 Answer in ${lang === 'hi' ? 'Hindi' : 'English'}. Explain the interface and general scholarship eligibility concepts, but do not claim to make official decisions. Recommend checking the relevant official portal for final details. Never request Aadhaar, bank, or phone details.
 
 Audit context: ${JSON.stringify(context ?? {})}
 
-User question: ${question}`,
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
+User question: ${question}`;
+
+    const response = await generateWithFallback(ai, prompt);
 
     const reply = response.text?.trim();
     if (!reply) {
